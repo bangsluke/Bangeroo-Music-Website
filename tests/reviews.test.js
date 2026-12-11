@@ -93,8 +93,8 @@ describe("ep review deck", () => {
     );
   });
 
-  it("targets 70% of the card inner height for phrase size", () => {
-    expect(__testables__.PHRASE_FILL_RATIO).toBe(0.7);
+  it("targets 50% of the card inner height for phrase size", () => {
+    expect(__testables__.PHRASE_FILL_RATIO).toBe(0.5);
   });
 
   it("shows the punchline inside the box after a full cycle then reshuffles", () => {
