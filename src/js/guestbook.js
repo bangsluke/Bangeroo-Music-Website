@@ -1,5 +1,6 @@
 function stripHtml(input) {
-  return input.replace(/<[^>]*>/g, "");
+  // Remove tags, then any leftover angle brackets, so no partial tag (e.g. "<scr<script>ipt>") survives.
+  return input.replace(/<[^>]*>/g, "").replace(/[<>]/g, "");
 }
 
 function randomInt(min, max) {
