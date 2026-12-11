@@ -37,9 +37,6 @@ async function getAccessToken() {
     hasClientId: Boolean(clientId),
     hasClientSecret: Boolean(clientSecret),
     hasRefreshToken: Boolean(refreshToken),
-    clientIdLength: clientId.length,
-    clientSecretLength: clientSecret.length,
-    refreshTokenLength: refreshToken.length,
     normalizedClientId: rawClientId !== clientId,
     normalizedClientSecret: rawClientSecret !== clientSecret,
     normalizedRefreshToken: rawRefreshToken !== refreshToken

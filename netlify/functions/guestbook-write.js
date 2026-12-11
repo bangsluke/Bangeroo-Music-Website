@@ -13,7 +13,8 @@ function response(statusCode, body) {
 }
 
 function stripHtml(input) {
-  return String(input).replace(/<[^>]*>/g, "").trim();
+  // Remove tags, then any leftover angle brackets, so no partial tag (e.g. "<scr<script>ipt>") survives.
+  return String(input).replace(/<[^>]*>/g, "").replace(/[<>]/g, "").trim();
 }
 
 function hashIp(ip) {
