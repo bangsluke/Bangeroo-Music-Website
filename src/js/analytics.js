@@ -1,5 +1,29 @@
 const UMAMI_SCRIPT_SRC = "https://cloud.umami.is/script.js";
 const UMAMI_WEBSITE_ID = import.meta.env.VITE_UMAMI_WEBSITE_ID;
+const CLOUDFLARE_BEACON_SRC = "https://static.cloudflareinsights.com/beacon.min.js";
+const CF_BEACON_TOKEN = import.meta.env.VITE_CF_BEACON_TOKEN;
+
+/**
+ * Analytics provider switch: cloudflare (default), umami, both or none, from VITE_ANALYTICS_PROVIDER (build time).
+ * A missing or unknown value counts as "cloudflare". The Umami loader and trackEvent are kept: setting this to
+ * "umami" (or "both") brings them back with no code change.
+ */
+const PROVIDERS = ["cloudflare", "umami", "both", "none"];
+
+export function parseAnalyticsProvider(value) {
+  const v = String(value || "").trim().toLowerCase();
+  return PROVIDERS.includes(v) ? v : "cloudflare";
+}
+
+export function providerIncludesCloudflare(provider) {
+  return provider === "cloudflare" || provider === "both";
+}
+
+export function providerIncludesUmami(provider) {
+  return provider === "umami" || provider === "both";
+}
+
+const ANALYTICS_PROVIDER = parseAnalyticsProvider(import.meta.env.VITE_ANALYTICS_PROVIDER);
 
 function isConfiguredWebsiteId(websiteId) {
   return (
@@ -22,6 +46,19 @@ function loadUmamiScript(websiteId) {
   document.head.appendChild(script);
 }
 
+// Cloudflare Web Analytics beacon. spa: true counts history changes as page views.
+function loadCloudflareBeacon(token) {
+  if (document.querySelector(`script[src="${CLOUDFLARE_BEACON_SRC}"]`)) {
+    return;
+  }
+
+  const script = document.createElement("script");
+  script.defer = true;
+  script.src = CLOUDFLARE_BEACON_SRC;
+  script.setAttribute("data-cf-beacon", JSON.stringify({ token, spa: true }));
+  document.head.appendChild(script);
+}
+
 export function trackEvent(eventName, eventData = {}) {
   if (!eventName) {
     return;
@@ -33,7 +70,11 @@ export function trackEvent(eventName, eventData = {}) {
 }
 
 export function initAnalytics() {
-  if (isConfiguredWebsiteId(UMAMI_WEBSITE_ID)) {
+  if (providerIncludesCloudflare(ANALYTICS_PROVIDER) && typeof CF_BEACON_TOKEN === "string" && CF_BEACON_TOKEN.trim()) {
+    loadCloudflareBeacon(CF_BEACON_TOKEN.trim());
+  }
+
+  if (providerIncludesUmami(ANALYTICS_PROVIDER) && isConfiguredWebsiteId(UMAMI_WEBSITE_ID)) {
     loadUmamiScript(UMAMI_WEBSITE_ID);
   }
 
