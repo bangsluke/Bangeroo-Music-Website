@@ -5,7 +5,8 @@ const UUID = "11111111-2222-3333-4444-555555555555";
 async function loadWith(env) {
   vi.resetModules();
   vi.unstubAllEnvs();
-  for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
+  // jsdom runs on localhost, which isn't a production host unless the test says so.
+  for (const [k, v] of Object.entries({ VITE_CF_PRODUCTION_HOST: "localhost", ...env })) vi.stubEnv(k, v);
   return import("../src/js/analytics.js");
 }
 
@@ -54,5 +55,30 @@ describe("analytics provider switch", () => {
     const m = await loadWith({});
     m.initAnalytics();
     expect(document.querySelector('script[src*="cloudflareinsights"]')).toBeNull();
+  });
+
+  it("never loads the beacon on other hosts or in an automated browser", async () => {
+    let m = await loadWith({ VITE_CF_BEACON_TOKEN: "tok", VITE_CF_PRODUCTION_HOST: "bangeroo.net" });
+    m.initAnalytics();
+    expect(document.querySelector('script[src*="cloudflareinsights"]')).toBeNull();
+
+    Object.defineProperty(navigator, "webdriver", { value: true, configurable: true });
+    try {
+      m = await loadWith({ VITE_CF_BEACON_TOKEN: "tok" });
+      m.initAnalytics();
+      expect(document.querySelector('script[src*="cloudflareinsights"]')).toBeNull();
+    } finally {
+      delete navigator.webdriver;
+    }
+  });
+
+  it("matches production hosts with or without www", async () => {
+    const m = await loadWith({});
+    const hosts = m.parseProductionHosts(undefined);
+    expect(hosts).toEqual(["bangeroo.net"]);
+    expect(m.shouldLoadCloudflareBeacon("www.bangeroo.net", false, hosts)).toBe(true);
+    expect(m.shouldLoadCloudflareBeacon("deploy-preview-2--bangeroo-music-website.netlify.app", false, hosts)).toBe(false);
+    expect(m.shouldLoadCloudflareBeacon("bangeroo-music-website.netlify.app", false, hosts)).toBe(false);
+    expect(m.shouldLoadCloudflareBeacon("bangeroo.net", true, hosts)).toBe(false);
   });
 });
