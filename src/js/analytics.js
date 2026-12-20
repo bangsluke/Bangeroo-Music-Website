@@ -2,6 +2,9 @@ const UMAMI_SCRIPT_SRC = "https://cloud.umami.is/script.js";
 const UMAMI_WEBSITE_ID = import.meta.env.VITE_UMAMI_WEBSITE_ID;
 const CLOUDFLARE_BEACON_SRC = "https://static.cloudflareinsights.com/beacon.min.js";
 const CF_BEACON_TOKEN = import.meta.env.VITE_CF_BEACON_TOKEN;
+// Hosts whose visits count (comma-separated VITE_CF_PRODUCTION_HOST). Deploy previews, localhost and automated
+// browsers (navigator.webdriver: Playwright, Puppeteer, Lighthouse) are never counted.
+const DEFAULT_CF_PRODUCTION_HOSTS = ["bangeroo.net"];
 
 /**
  * Analytics provider switch: cloudflare (default), umami, both or none, from VITE_ANALYTICS_PROVIDER (build time).
@@ -46,6 +49,25 @@ function loadUmamiScript(websiteId) {
   document.head.appendChild(script);
 }
 
+function normaliseHost(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/[/?#:].*$/, "")
+    .replace(/^www\./, "");
+}
+
+export function parseProductionHosts(value) {
+  const hosts = String(value || "").split(",").map(normaliseHost).filter(Boolean);
+  return hosts.length ? hosts : DEFAULT_CF_PRODUCTION_HOSTS.slice();
+}
+
+export function shouldLoadCloudflareBeacon(hostname, webdriver, hosts) {
+  if (webdriver) return false;
+  return hosts.includes(normaliseHost(hostname));
+}
+
 // Cloudflare Web Analytics beacon. spa: true counts history changes as page views.
 function loadCloudflareBeacon(token) {
   if (document.querySelector(`script[src="${CLOUDFLARE_BEACON_SRC}"]`)) {
@@ -70,7 +92,16 @@ export function trackEvent(eventName, eventData = {}) {
 }
 
 export function initAnalytics() {
-  if (providerIncludesCloudflare(ANALYTICS_PROVIDER) && typeof CF_BEACON_TOKEN === "string" && CF_BEACON_TOKEN.trim()) {
+  if (
+    providerIncludesCloudflare(ANALYTICS_PROVIDER) &&
+    typeof CF_BEACON_TOKEN === "string" &&
+    CF_BEACON_TOKEN.trim() &&
+    shouldLoadCloudflareBeacon(
+      window.location.hostname,
+      navigator.webdriver,
+      parseProductionHosts(import.meta.env.VITE_CF_PRODUCTION_HOST)
+    )
+  ) {
     loadCloudflareBeacon(CF_BEACON_TOKEN.trim());
   }
 
